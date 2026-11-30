@@ -101,6 +101,19 @@ def test_porto_proposta_de_seguro_forma_quebrada_entre_paginas():
     assert (o.forma, o.parcelas, o.premio_total) == ("boleto", 6, D("1073.78"))
 
 
+def test_porto_proposta_de_seguro_quebra_depois_de_valor_das_parcelas():
+    # caso real (Q100, TROFEU DE OURO): o rodapé cai entre "VALOR DAS PARCELAS" e o cabeçalho das parcelas
+    rodape = "F3ZHEJ - PROTEGE ASSESSORIA E CONSULTORIA EMPRESA - CO27 - PORTO PRINT WEB EMPRESA PÁGINA 10 de 12\n"
+    base = _proposta_de_seguro_porto()
+    for antes in ("VALOR DAS PARCELAS\n", "ENCARGOS\n"):       # depois do título, ou entre cabeçalho e valores
+        t = base.replace(antes, antes + rodape, 1)
+        assert rodape in t
+        p = ler_porto(t)
+        assert p.problemas == [], antes
+        [o] = p.opcoes
+        assert (o.forma, o.parcelas, o.primeira, o.premio_total) == ("boleto", 6, D("178.98"), D("1073.78"))
+
+
 def test_porto_orcamento_continua_lendo_a_tabela():
     p = ler_porto(PORTO)
     assert p.numero == "118600001" and len(p.opcoes) == 4 and not any(o.marcada for o in p.opcoes)
