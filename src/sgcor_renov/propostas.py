@@ -69,7 +69,10 @@ def ler_tokio(texto: str) -> Proposta:
     else:
         p.problemas.append(f"{SEM_APOLICE_ANTERIOR} (Renova Apólice nº) não encontrado")
 
-    if m := re.search(r"A\(o\)\s*\n(?:.*\n){0,4}?(.+?)\s+-\s+(" + CNPJ + r")\s*$", texto, re.M):
+    # Q101: outro layout traz, em "Dados do Proponente Segurado",
+    # "Nome/Razão Social:BOTELHO LOTERIAS LTDA CPF/CNPJ:05.308.342/0001-97"
+    if (m := re.search(r"A\(o\)\s*\n(?:.*\n){0,4}?(.+?)\s+-\s+(" + CNPJ + r")\s*$", texto, re.M)) or \
+            (m := re.search(r"Nome/Raz[ãa]o Social:\s*(.+?)\s+CPF/CNPJ:\s*(" + CNPJ + r")", texto)):
         p.razao_social = m.group(1).strip()
         p.cnpj = so_digitos(m.group(2))
     else:

@@ -147,6 +147,17 @@ def test_tokio_proposta_de_seguro():
     assert p.opcoes and p.cnpj == ler_tokio(TOKIO).cnpj
 
 
+def test_tokio_cnpj_em_dados_do_proponente_segurado():
+    # caso real (Q101, BOTELHO LOTERIAS): sem o bloco "A(o)"; o segurado vem em "Dados do Proponente Segurado"
+    t = TOKIO.replace("A(o)\nLOTERICA EXEMPLO LTDA\nRef.:EMPRESARIAL - NOVO\nLOTERICA EXEMPLO LTDA - 11.222.333/0001-81",
+                      "Dados do Proponente Segurado\nNome/Razão Social:LOTERICA EXEMPLO LTDA CPF/CNPJ:11.222.333/0001-81\n"
+                      "Endereço:Rua Exemplo, nº 1 Bairro:Centro")
+    assert "A(o)" not in t
+    p = ler_tokio(t)
+    assert p.problemas == []
+    assert (p.cnpj, p.razao_social) == ("11222333000181", "LOTERICA EXEMPLO LTDA")
+
+
 def test_tokio_sem_numero_de_apolice_anterior_continua_pendente():
     # "Renova Apólice nº. 1234 Seguradora: Porto Seguro…" (WALDINAR, Q68) não pode virar um nº pegando outra linha
     t = TOKIO.replace("Renova Apólice nº.180 Seguradora:\n000000001234567",
