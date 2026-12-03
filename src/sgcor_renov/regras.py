@@ -7,6 +7,15 @@ from .config import Config
 from .modelos import Caso, OpcaoPagamento
 from .propostas import SEM_APOLICE_ANTERIOR, soma_parcelas_confere
 
+# Q102: renovação de apólice da outra seguradora (Porto↔Tokio) — o operador confirma no Resolver
+PEND_TROCA = "Troca de seguradora"
+TROCAVEIS = ("PORTO", "TOKIO")
+
+
+def pendencia_troca(nova: str, anterior: str) -> str:
+    return (f"{PEND_TROCA}: a apólice anterior é da {anterior} e a proposta nova é da {nova} — "
+            "confirme a troca de seguradora no Resolver")
+
 # Q62 — Porto: a proposta às vezes não traz a opção combinada no acordo, mas a Porto sempre calcula assim:
 # à vista (1x) em qualquer forma = prêmio −5%; Cartão Porto = −5% em qualquer parcelamento e, à vista, −5% de novo;
 # parcelado sem juros = prêmio integral. Com juros não dá para calcular → continua pendência. Só Porto (Tokio não).
@@ -93,9 +102,16 @@ def aplicar(caso: Caso, cfg: Config) -> Caso:
     if p is None:
         return caso
 
+    troca = p.seguradora_anterior in TROCAVEIS and p.seguradora_anterior != p.seguradora
+    if troca and caso.troca_confirmada:
+        caso.avisos.append(f"{PEND_TROCA} confirmada: renova a apólice da {p.seguradora_anterior} na {p.seguradora}")
+    elif troca:
+        caso.pendencias.append(pendencia_troca(p.seguradora, p.seguradora_anterior))
     for prob in p.problemas:
         if prob.startswith(SEM_APOLICE_ANTERIOR) and caso.sem_apolice_confirmado:   # Q68
             caso.avisos.append(f"Proposta: {prob}; o consultor confirmou seguir assim")
+        elif prob.startswith(SEM_APOLICE_ANTERIOR) and caso.troca_confirmada:     # Q102: a troca já diz qual é
+            caso.avisos.append(f"Proposta: {prob}; troca de seguradora confirmada (a apólice anterior vem do SGCOR)")
         else:
             caso.pendencias.append(f"Proposta: {prob}")
 

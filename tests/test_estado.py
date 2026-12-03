@@ -54,3 +54,15 @@ def test_vigencia_confirmada_e_estado_antigo_sem_a_coluna(tmp_path):
     assert e.ajuste(pasta).vigencia_alterada == "05/12/2026 a 05/12/2027"
     assert not Ajuste(vigencia_alterada="05/12/2026 a 05/12/2027").vazio()
     e.fechar()
+
+
+def test_confirmacao_da_troca_de_seguradora_fica_gravada_e_desfazer_limpa(tmp_path):
+    # Q102
+    e = Estado(tmp_path / "estado.sqlite")
+    pasta = Path("C:/x/FECHADOS TOKIO/J. S. MONTEIRO")
+    assert Ajuste(troca_seguradora=True).vazio() is False
+    e.salvar(pasta, Ajuste(troca_seguradora=True))
+    assert e.ajuste(pasta).troca_seguradora is True
+    e.salvar(pasta, Ajuste())                      # Desfazer ajuste
+    assert e.ajuste(pasta) is None
+    e.fechar()

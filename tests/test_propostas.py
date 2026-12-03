@@ -163,3 +163,13 @@ def test_tokio_sem_numero_de_apolice_anterior_continua_pendente():
     t = TOKIO.replace("Renova Apólice nº.180 Seguradora:\n000000001234567",
                       "Renova Apólice nº. 1234 Seguradora: Porto Seguro Cia. De Seguros Gerais")
     assert ler_tokio(t).apolice_anterior is None
+
+
+# ---- Q102: troca de seguradora (caso real: J. S. MONTEIRO — proposta Tokio renovando apólice da Porto)
+
+def test_tokio_diz_quando_a_apolice_anterior_e_da_porto():
+    t = TOKIO.replace("Renova Apólice nº.180 Seguradora:\n000000001234567",
+                     "Renova Apólice nº.123456 Seguradora:Porto Seguro Cia. De Seguros Gerais")
+    assert "Seguradora:Porto Seguro" in t
+    assert ler_tokio(t).seguradora_anterior == "PORTO"
+    assert ler_tokio(TOKIO).seguradora_anterior is None          # renovação normal: "Seguradora:" sem nome

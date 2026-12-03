@@ -39,6 +39,7 @@ class Proposta:
     premio_total: Decimal | None = None
     comissao: int | None = None
     produto: str = "loterico"       # Q73: "loterico" | "caixa_aqui" (CCA) — o ramo em que a renovação deve ficar
+    seguradora_anterior: str | None = None   # Q102: PORTO | TOKIO quando a proposta diz de onde vem a apólice
     opcoes: list[OpcaoPagamento] = field(default_factory=list)
     problemas: list[str] = field(default_factory=list)
 
@@ -74,6 +75,7 @@ class Caso:
     bonus: Decimal | None = None
     vigencia_confirmada: str | None = None   # Q64: início da proposta que o consultor aceitou trocar pela padrão
     sem_apolice_confirmado: bool = False     # Q68: o consultor aceitou seguir sem o nº da apólice anterior
+    troca_confirmada: bool = False           # Q102: o operador confirmou a troca de seguradora (Porto↔Tokio)
     vigencia_alterada: tuple[str, str] | None = None   # Q83: (início, fim) escolhidos pelo consultor
     coberturas: list = field(default_factory=list)   # [(Cobertura, chave do tipo | None)]
     pendencias: list[str] = field(default_factory=list)

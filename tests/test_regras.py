@@ -229,3 +229,24 @@ def test_sem_acordo_lido_ainda_confere_a_proposta():
     sem_faixas = dataclasses.replace(CFG, bonus=[])         # comissão fora da tabela de bônus
     c2 = aplicar(Caso(seguradora="PORTO", pasta=Path("."), nome="X", proposta=ler_porto(PORTO)), sem_faixas)
     assert any(t.startswith("Comissão") and "fora da tabela" in t for t in c2.pendencias)
+
+
+# ---- Q102: troca de seguradora (Porto↔Tokio), confirmada pelo operador
+
+_TROCA = TOKIO.replace("Renova Apólice nº.180 Seguradora:\n000000001234567",
+                       "Renova Apólice nº.123456 Seguradora:Porto Seguro Cia. De Seguros Gerais")
+
+def test_troca_de_seguradora_e_pendencia_ate_confirmar_e_libera_o_numero_da_apolice():
+    from sgcor_renov.regras import PEND_TROCA
+    p = ler_tokio(_TROCA)
+    assert p.seguradora_anterior == "PORTO" and p.apolice_anterior is None
+    c = _caso(p, parcelas=6, forma="boleto")
+    assert any(t.startswith(PEND_TROCA) and "PORTO" in t and "TOKIO" in t for t in c.pendencias)
+    assert any(t.startswith("Proposta: nº da apólice anterior") for t in c.pendencias)
+
+    p2 = ler_tokio(_TROCA)
+    c2 = aplicar(Caso(seguradora="TOKIO", pasta=Path("."), nome="X", proposta=p2,
+                      escolha=Escolha(parcelas=6, forma="boleto"), troca_confirmada=True), CFG)
+    assert c2.pendencias == []                                  # a troca confirmada libera as duas
+    assert any(a.startswith(PEND_TROCA) for a in c2.avisos)
+    assert any("apólice anterior" in a and "troca de seguradora confirmada" in a for a in c2.avisos)

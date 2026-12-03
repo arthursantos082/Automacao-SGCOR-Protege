@@ -20,11 +20,13 @@ from ..caminhos import longo_path
 from ..config import INCLUIR_PADRAO, Config
 from ..modelos import Caso
 from ..numeros import formatar_dinheiro
-from ..regras import vigencia_do_caso
+from ..propostas import seguradora_pelo_nome
+from ..regras import TROCAVEIS, pendencia_troca, vigencia_do_caso
 from .paginas import Campo, LinhaApolice, anexos_existentes, campos_primeira_tela, conferir_parcelas, \
     escolher_apolice, itens_da_proposta, ler_coberturas_item, ler_lista, ler_parcelas, linhas_para_incluir, \
-    marca_seguradora, mudou_de_ramo, normalizar_valor, plano_coberturas, plano_inclusoes, ramo_da_tela, url_busca, url_busca_cnpj, \
-    url_editar_repasse, url_lista, url_renovar, vale_procurar_em_outros_ramos
+    marca_seguradora, mudou_de_ramo, normalizar_valor, plano_coberturas, plano_inclusoes, ramo_da_tela, \
+    ramo_esperado, url_busca, url_busca_cnpj, url_editar_repasse, url_lista, url_renovar, valor_do_ramo, \
+    vale_procurar_em_outros_ramos
 
 log = logging.getLogger("sgcor_renov.robo")
 
@@ -56,6 +58,21 @@ class FalhaRobo(Exception):
 
 def _slug(texto: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", texto).strip("_")[:50]
+
+
+def conferir_seguradora(linha: LinhaApolice, caso: Caso) -> None:
+    """Q102: apólice anterior de outra seguradora. Porto↔Tokio só com a troca confirmada pelo operador; qualquer
+    outra seguradora → cadastrar à mão. Em todos os casos o robô ainda não gravou nada."""
+    if marca_seguradora(caso) in linha.companhia.upper():
+        return
+    anterior = seguradora_pelo_nome(linha.companhia)
+    if anterior not in TROCAVEIS:
+        raise FalhaRobo(f"A apólice anterior (ID {linha.proposta_id}) é da {linha.companhia} e a proposta nova é "
+                        f"da {caso.seguradora}: o robô só troca entre Porto e Tokio — cadastrar à mão")
+    if not caso.troca_confirmada:
+        raise FalhaRobo(pendencia_troca(caso.seguradora, anterior))
+    log.info("%s: troca de seguradora confirmada — renova a apólice ID %s da %s na %s.", caso.nome,
+             linha.proposta_id, anterior, caso.seguradora)
 
 
 _ATROPELADA = ("ERR_ABORTED", "frame was detached", "interrupted by another navigation")
@@ -304,10 +321,7 @@ class Robo:
                          linha.proposta_id, linha.companhia, linha.ramo)
         if motivo:
             raise FalhaRobo(motivo)
-        if marca_seguradora(caso) not in linha.companhia.upper():
-            # renovar de outra seguradora exige trocar a companhia na 1ª tela (ainda não mapeada) → não grava nada
-            raise FalhaRobo(f"A apólice anterior (ID {linha.proposta_id}) é da {linha.companhia} e a proposta nova "
-                            f"é da {caso.seguradora}: o robô ainda não troca a seguradora na 1ª tela — cadastrar à mão")
+        conferir_seguradora(linha, caso)
         log.info("%s: apólice anterior no SGCOR = ID %s (apólice %s, %s a %s)", caso.nome, linha.proposta_id,
                  linha.apolice, linha.inicio, linha.fim)
         if linha.nivel == "Revisão":     # Q97
@@ -340,6 +354,7 @@ class Robo:
         pg.wait_for_selector("#form-formulario")
         if pg.locator("select[name='tipo']").input_value() != "4":
             raise FalhaRobo("A tela aberta não é uma renovação (Tipo ≠ Renovação)")
+        troca = self._trocar_companhia(caso)          # Q102: [] quando a companhia já é a da proposta
         campos = campos_primeira_tela(caso, self.cfg)
         for c in campos:
             alvo = pg.locator(c.seletor).first
@@ -354,6 +369,7 @@ class Robo:
                 # conferência abaixo pega qualquer campo que não aceitou.
                 alvo.fill(c.valor)
                 alvo.press("Tab")
+        campos = troca + campos                       # Companhia/Ramo trocados entram na conferência (não reaplica)
         # confere o que ficou na tela
         errados = []
         for c, atual in zip(campos, self.ler_campos(campos)):
@@ -363,6 +379,38 @@ class Robo:
         if errados:
             raise FalhaRobo("Campos não aceitaram o valor: " + "; ".join(errados))
         return campos
+
+    def _trocar_companhia(self, caso: Caso) -> list[Campo]:
+        """Q102: renovação de apólice da outra seguradora (Porto↔Tokio, confirmada pelo operador): troca só a
+        Companhia e confere que o SGCOR manteve o Ramo do tipo da proposta (Lotérico / Caixa Aqui) — o robô não mexe
+        no ramo. Tudo antes do Avançar: se algo não ficar como esperado, nada é gravado. Devolve os campos para a
+        conferência."""
+        pg = self.page
+        nova = str(self.cfg.sgcor["companhia_porto" if caso.seguradora == "PORTO" else "companhia_tokio"])
+        companhia = pg.locator("#companhiaId")
+        if companhia.input_value() == nova:
+            return []
+        if not caso.troca_confirmada:
+            raise FalhaRobo(pendencia_troca(caso.seguradora, "outra seguradora"))
+        with pg.expect_response(lambda r: "acao=getRamos" in r.url, timeout=30000):
+            companhia.select_option(nova)          # onchange: aviso de coberturas + recarrega os Ramos (ajax)
+        pg.wait_for_function("() => document.querySelectorAll('#ramoId option').length > 1", timeout=15000)
+        opcoes = [(o.get_attribute("value") or "", o.inner_text()) for o in pg.locator("#ramoId option").all()]
+        ramo = valor_do_ramo(opcoes, caso)
+        if not ramo:
+            raise FalhaRobo(f"Troca de seguradora: o ramo {ramo_esperado(caso)} não existe para a {caso.seguradora} "
+                            f"no SGCOR — nada foi gravado")
+        if pg.locator("#ramoId").input_value() != ramo:
+            # o robô não troca o ramo: o SGCOR mantém o da apólice anterior ao trocar a companhia (caso real:
+            # J. S. MONTEIRO, Lotérico → Lotérico). Se não manteve o do tipo da proposta, para sem gravar.
+            raise FalhaRobo(f"Troca de seguradora: depois de trocar a Companhia, o Ramo não ficou "
+                            f"{ramo_esperado(caso)} — cadastrar à mão; nada foi gravado")
+        if (aviso := self._swal_aberto()) is not None:
+            raise FalhaRobo(f"Troca de seguradora: aviso inesperado na 1ª tela: {aviso} — nada foi gravado")
+        erro = (pg.locator("#companhiaErro").inner_text() or "").strip()
+        log.info("%s: Companhia trocada para %s na 1ª tela; Ramo %s mantido%s.", caso.nome, caso.seguradora,
+                 ramo_esperado(caso), f" (SGCOR: “{erro}”)" if erro else "")
+        return [Campo("Companhia", "#companhiaId", nova, "select"), Campo("Ramo", "#ramoId", ramo, "select")]
 
     def ler_campos(self, campos: list[Campo]) -> list[str]:
         out = []

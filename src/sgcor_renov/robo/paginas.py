@@ -247,6 +247,20 @@ def mudou_de_ramo(ramo_da_renovacao: str | None, caso: Caso) -> bool:
     return esperado not in ramo_da_renovacao.upper()
 
 
+def ramo_esperado(caso: Caso) -> str:
+    """Q73/Q102: o ramo em que a renovação deve ficar, pelo tipo da proposta."""
+    return "CAIXA AQUI" if caso.proposta and caso.proposta.produto == "caixa_aqui" else "LOTÉRICO"
+
+
+def valor_do_ramo(opcoes: list[tuple[str, str]], caso: Caso) -> str | None:
+    """Q102: na lista de Ramos da companhia nova [(value, texto)], o value do ramo do tipo da proposta
+    ("EMPRESARIAL LOTÉRICO" / "EMPRESARIAL CAIXA AQUI"). Nenhum ou mais de um → None (não escolhe no chute)."""
+    alvo = ramo_esperado(caso)
+    achados = [v for v, t in opcoes if v and alvo in t.upper()
+               and (alvo != "LOTÉRICO" or "CAIXA AQUI" not in t.upper())]
+    return achados[0] if len(achados) == 1 else None
+
+
 def ramo_da_tela(html: str) -> str | None:
     """Ramo da renovação no cabeçalho "Dados da Apólice" (tela de Itens / incluir cobertura): o texto logo depois
     da vigência ("31/12/2025 à 31/12/2026" → "EMPRESARIAL CAIXA AQUI")."""

@@ -26,7 +26,7 @@ from ..estado import Ajuste, Estado
 from ..modelos import Caso
 from ..numeros import formatar_cnpj, formatar_dinheiro, mais_um_ano
 from ..propostas import SEM_APOLICE_ANTERIOR
-from ..regras import onde_pendencia, vigencia_do_caso
+from ..regras import PEND_TROCA, onde_pendencia, vigencia_do_caso
 from ..scanner import PEND_CNPJ_ACORDO, lotericas_cadastradas
 from .cadastradas import JanelaCadastradas
 from .leitor import Leitor
@@ -561,6 +561,14 @@ class Janela(QMainWindow):
         self.bt_loterica.clicked.connect(self._confirmar_loterica)
         self.bt_loterica.setVisible(False)
         self._amarelo(self.bt_loterica, True)
+        # Q102: apólice anterior da outra seguradora (Porto↔Tokio) → o operador confirma a troca
+        self.bt_troca = QPushButton("Confirmar Troca de Seguradora…")
+        self.bt_troca.setToolTip("A apólice anterior é da outra seguradora: confirme para o robô renovar trocando a "
+                                 "Companhia e o Ramo na 1ª tela (o resto segue normal)")
+        self.bt_troca.clicked.connect(self._confirmar_troca)
+        self.bt_troca.setVisible(False)
+        self._amarelo(self.bt_troca, True)
+        bl_pend.addWidget(self.bt_troca)
         bl_pend.addWidget(self.bt_vigencia)
         bl_pend.addWidget(self.bt_apolice)
         bl_pend.addWidget(self.bt_loterica)
@@ -758,6 +766,9 @@ class Janela(QMainWindow):
         self.bt_vigencia.setVisible(resolvivel and any(t.startswith("Vigência da proposta") for t in c.pendencias))
         self.bt_apolice.setVisible(resolvivel and any(t.startswith(f"Proposta: {SEM_APOLICE_ANTERIOR}")
                                                       for t in c.pendencias))
+        self.bt_troca.setVisible(resolvivel and not c.troca_confirmada and (
+            any(t.startswith(PEND_TROCA) for t in c.pendencias)
+            or PEND_TROCA in self.modelo.situacao.get(c.pasta, "")))    # a troca vista pelo robô no SGCOR
         self.bt_loterica.setVisible(resolvivel and bool(c.proposta and c.proposta.cnpj)
                                     and any(t.startswith(PEND_CNPJ_ACORDO) for t in c.pendencias))
 
@@ -777,6 +788,7 @@ class Janela(QMainWindow):
             sem_apolice=anterior.sem_apolice if anterior else False,
             cnpj_confirmado=anterior.cnpj_confirmado if anterior else None,
             vigencia_alterada=anterior.vigencia_alterada if anterior else None,
+            troca_seguradora=anterior.troca_seguradora if anterior else False,
         ))
 
     def _alterar_vigencia(self) -> None:
@@ -828,6 +840,24 @@ class Janela(QMainWindow):
         self.statusBar().showMessage(f"{c.nome} movida para _CADASTRADOS.", 8000)
         self._atual = None
         self.ler()
+
+    def _confirmar_troca(self) -> None:
+        """Q102: renovar a apólice da outra seguradora (Porto↔Tokio), trocando Companhia e Ramo na 1ª tela."""
+        c = self._atual
+        if not c or not c.pasta.is_dir():
+            return
+        r = QMessageBox.question(
+            self, "Confirmar Troca de Seguradora",
+            f"{c.nome}: a apólice anterior no SGCOR é da outra seguradora e a proposta nova é da {c.seguradora}.\n\n"
+            f"O robô vai renovar essa apólice trocando a Companhia para {c.seguradora} e o Ramo na 1ª tela; "
+            "depois segue normal (coberturas, repasse, parcelas e anexos).\n\n"
+            "Confirmar a troca de seguradora?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r != QMessageBox.Yes:
+            return
+        a = self.estado.ajuste(c.pasta) or Ajuste()
+        a.troca_seguradora = True
+        self._salvar_ajuste(a)
 
     def _confirmar_loterica(self) -> None:
         c = self._atual

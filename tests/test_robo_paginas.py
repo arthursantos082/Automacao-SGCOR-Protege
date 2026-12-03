@@ -311,3 +311,31 @@ def test_endosso_em_revisao_e_renovado_quando_e_a_ultima_opcao():
     caso.proposta.apolice_anterior = "2693657"
     producao = replace(_l("1", "31/12/2026"), apolice="999")
     assert escolher_apolice([endosso, producao], caso, CFG)[0].proposta_id == "1"
+
+
+# ---- Q102: troca de seguradora — ramo na companhia nova
+
+def test_ramo_da_companhia_nova_pelo_tipo_da_proposta():
+    from sgcor_renov.robo.paginas import valor_do_ramo
+    opcoes = [("", "SELECIONE"), ("10", "EMPRESARIAL"), ("15", "EMPRESARIAL CAIXA AQUI"),
+              ("9", "EMPRESARIAL LOTÉRICO"), ("71", "LICITAÇÃO")]       # lista salva do SGCOR (Tokio)
+    c = _caso()
+    assert valor_do_ramo(opcoes, c) == "9"
+    c.proposta.produto = "caixa_aqui"
+    assert valor_do_ramo(opcoes, c) == "15"
+    assert valor_do_ramo([("10", "EMPRESARIAL")], c) is None                 # sem o ramo: não escolhe no chute
+    assert valor_do_ramo([("9", "EMPRESARIAL LOTÉRICO"), ("90", "OUTRO LOTÉRICO")], _caso()) is None   # 2 → não
+
+
+def test_apolice_anterior_de_outra_seguradora_so_segue_com_a_troca_confirmada():
+    import pytest
+    from sgcor_renov.robo.navegador import FalhaRobo, conferir_seguradora
+    c = _caso("TOKIO")
+    conferir_seguradora(_l("1", "31/12/2026"), c)                            # mesma seguradora: segue
+    porto = _l("2", "31/12/2026", cia="PORTO SEGURO CIA. DE SEGUROS GERAIS")
+    with pytest.raises(FalhaRobo, match="Troca de seguradora"):
+        conferir_seguradora(porto, c)                                        # sem confirmar: para antes de gravar
+    c.troca_confirmada = True
+    conferir_seguradora(porto, c)                                            # confirmada: segue
+    with pytest.raises(FalhaRobo, match="só troca entre Porto e Tokio"):
+        conferir_seguradora(_l("3", "31/12/2026", cia="MAPFRE SEGUROS"), c)  # outra seguradora: nunca

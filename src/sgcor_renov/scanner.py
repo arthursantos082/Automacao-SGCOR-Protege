@@ -221,6 +221,7 @@ def analisar_pasta(pasta: Path, seg: str, cfg: Config, ajuste=None) -> Caso:
     if ajuste:
         c.vigencia_confirmada = ajuste.vigencia
         c.sem_apolice_confirmado = ajuste.sem_apolice
+        c.troca_confirmada = ajuste.troca_seguradora
         if ajuste.vigencia_alterada and " a " in ajuste.vigencia_alterada:
             ini, fim = ajuste.vigencia_alterada.split(" a ", 1)
             c.vigencia_alterada = (ini.strip(), fim.strip())

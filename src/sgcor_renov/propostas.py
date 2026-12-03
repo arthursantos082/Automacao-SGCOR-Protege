@@ -53,6 +53,12 @@ _OPCAO_TOKIO = re.compile(
 )
 
 
+def seguradora_pelo_nome(nome: str) -> str | None:
+    """Q102: "Porto Seguro Cia…" → PORTO, "Tokio Marine…" → TOKIO; outra seguradora ou vazio → None."""
+    n = nome.upper()
+    return "PORTO" if "PORTO SEGURO" in n else "TOKIO" if "TOKIO" in n else None
+
+
 def ler_tokio(texto: str) -> Proposta:
     p = Proposta(seguradora="TOKIO", produto=produto(texto))
 
@@ -68,6 +74,9 @@ def ler_tokio(texto: str) -> Proposta:
         p.apolice_anterior = str(int(m.group(1)))
     else:
         p.problemas.append(f"{SEM_APOLICE_ANTERIOR} (Renova Apólice nº) não encontrado")
+    # Q102: "Renova Apólice nº.123456 Seguradora:Porto Seguro Cia. De Seguros Gerais" → a apólice anterior é da Porto
+    if m := re.search(r"Renova Apólice[^\n]*?Seguradora:[ \t]*([^\n]+)", texto):
+        p.seguradora_anterior = seguradora_pelo_nome(m.group(1))
 
     # Q101: outro layout traz, em "Dados do Proponente Segurado",
     # "Nome/Razão Social:BOTELHO LOTERIAS LTDA CPF/CNPJ:05.308.342/0001-97"
