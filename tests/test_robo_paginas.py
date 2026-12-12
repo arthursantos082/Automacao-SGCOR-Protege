@@ -164,6 +164,22 @@ def test_outros_ramos_nao_vale_para_ja_cadastrada_nem_empate():
     assert vale_procurar_em_outros_ramos(escolher_apolice([], _caso(), CFG)[1])                    # nenhuma
 
 
+def test_so_revisao_no_loterico_procura_a_de_producao_em_outro_ramo():
+    # Q103 (caso real: R. DOS SANTOS NOBRE, CCA): no lotérico só há um registro em Revisão; a vigente em Produção
+    # está no EMPRESARIAL CAIXA AQUI — antes o robô parava em "Nenhuma apólice em Nível Produção"
+    from sgcor_renov.robo.paginas import vale_procurar_em_outros_ramos
+    lot = [_l("40001", "31/12/2026", nivel="Revisão")]
+    linha, motivo = escolher_apolice(lot, _caso(), CFG)
+    assert linha is None and motivo.startswith("Nenhuma apólice em Nível Produção")
+    assert vale_procurar_em_outros_ramos(motivo)
+    largas = lot + [_l("56300", "31/12/2026", ramo="EMPRESARIAL CAIXA AQUI")]
+    linha, motivo = escolher_apolice(largas, _caso(), CFG, outros_ramos=True)
+    assert motivo is None and linha.proposta_id == "56300"
+    # se nos outros ramos também só houver Revisão, a pendência continua
+    linha, motivo = escolher_apolice(lot, _caso(), CFG, outros_ramos=True)
+    assert linha is None and motivo.startswith("Nenhuma apólice em Nível Produção")
+
+
 def test_outros_ramos_acha_de_outra_seguradora():
     # a busca larga aceita outra companhia; o robô é que para antes de gravar (troca de seguradora não mapeada)
     linha, motivo = escolher_apolice([_l("5", "31/12/2026", cia="PORTO SEGURO CIA")], _caso(), CFG, outros_ramos=True)

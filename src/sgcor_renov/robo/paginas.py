@@ -234,8 +234,11 @@ def escolher_apolice(linhas: list[LinhaApolice], caso: Caso, cfg: Config,
 
 def vale_procurar_em_outros_ramos(motivo: str | None) -> bool:
     """Q71: a busca no ramo lotérico da seguradora não achou a apólice que termina quando a nova começa → procura
-    em outros ramos/seguradoras. Não vale quando a renovação já existe (Q30) nem quando há ambiguidade."""
-    return bool(motivo) and (motivo.startswith("Nenhuma apólice lotérica") or " termina em " in motivo)
+    em outros ramos/seguradoras. Não vale quando a renovação já existe (Q30) nem quando há ambiguidade.
+    Q103: também quando no lotérico só há registro em Revisão — a vigente em Produção pode estar em outro ramo
+    (caso real: R. DOS SANTOS NOBRE, CCA, apólice no EMPRESARIAL CAIXA AQUI)."""
+    return bool(motivo) and (motivo.startswith("Nenhuma apólice lotérica") or " termina em " in motivo
+                             or motivo.startswith("Nenhuma apólice em Nível Produção"))
 
 
 def mudou_de_ramo(ramo_da_renovacao: str | None, caso: Caso) -> bool:
