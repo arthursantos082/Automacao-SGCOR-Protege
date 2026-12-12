@@ -10,12 +10,14 @@ import os
 import pickle
 import threading
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import astuple
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
 from ..config import RAIZ, Config
 from ..estado import Ajuste, pasta_dados
+from ..instalacao import VERSAO
 from ..modelos import Caso
 from ..scanner import (analisar_pasta, assinatura, cnpj_da_pasta, lotericas_cadastradas, marcar_ja_cadastradas,
                        pastas_de,
@@ -25,10 +27,18 @@ VERSAO_LEITURA = "22"   # aumentar quando a lógica de leitura mudar, para inval
 
 
 def _versao() -> str:
-    h = hashlib.sha1(VERSAO_LEITURA.encode())
+    # Q107: a versão do AutoCOR também entra — toda atualização relê as pastas (o VERSAO_LEITURA ficou parado da
+    # 1.1.8 à 1.2.7, e as máquinas atualizadas continuavam mostrando o resultado da leitura antiga)
+    h = hashlib.sha1(f"{VERSAO_LEITURA}|{VERSAO}".encode())
     for f in sorted((RAIZ / "config").glob("*.toml")):
         h.update(f.read_bytes())
     return h.hexdigest()
+
+
+def chave_do_ajuste(a: Ajuste | None) -> tuple:
+    """Q107: o que o consultor confirmou na pasta, com TODOS os campos do Ajuste — antes a lista era escrita à mão e
+    ficou sem a troca de seguradora (Q102): confirmar a troca não relia a pasta e a pendência não saía."""
+    return astuple(a) if a else ()
 
 
 def _analisar(pasta: Path, seg: str, cfg: Config, ajuste: Ajuste | None) -> Caso:
@@ -89,8 +99,7 @@ class Leitor(QObject):
             reler: list[tuple[Path, str, tuple, tuple]] = []
             for pasta, seg in alvos:
                 a = ajustes.get(pasta)
-                chave_aj = ((a.parcelas, a.forma, a.proposta, a.vigencia, a.sem_apolice, a.cnpj_confirmado,
-                             a.vigencia_alterada) if a else ())
+                chave_aj = chave_do_ajuste(a)
                 ass = assinatura(pasta)
                 hit = self._cache.get(pasta)
                 if hit and hit[0] == ass and hit[1] == chave_aj:
