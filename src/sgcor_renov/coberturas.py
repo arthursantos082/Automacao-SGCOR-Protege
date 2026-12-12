@@ -149,6 +149,12 @@ class Tipo:
     confirmar: bool = False
 
 
+def sem_codigo(nome: str) -> str:
+    """Tira o código que o SGCOR põe na frente do nome da cobertura: "456 - GERPA…", "778 - 7 GERPA…" e
+    (Q104) "7\\tGERPA - SUB. DE VALORES FORA…" (sem o traço) → "GERPA…"."""
+    return re.sub(r"^\s*(?:\d+\s*-\s*)?(?:\d+\s+)?", "", nome)
+
+
 class Dicionario:
     def __init__(self, tipos: list[Tipo]):
         self.tipos = tipos
@@ -166,7 +172,7 @@ class Dicionario:
 
     def tipo_de(self, nome: str, origem: str) -> Tipo | None:
         """origem: 'porto' | 'tokio' | 'sgcor'. Vence o início de nome mais longo (ex.: RC EMPREGADOR antes de RC)."""
-        n = normalizar(re.sub(r"^\s*\d+\s*-\s*(\d+\s+)?", "", nome))  # SGCOR: "456 - GERPA..." / "778 - 7 GERPA..."
+        n = normalizar(sem_codigo(nome))
         melhor: tuple[int, Tipo] | None = None
         for t in self.tipos:
             for p in t.nomes[origem]:

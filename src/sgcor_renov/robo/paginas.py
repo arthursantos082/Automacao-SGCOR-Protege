@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 
 from ..config import Config
 from ..modelos import Caso
+from ..coberturas import sem_codigo
 from ..numeros import formatar_cnpj, formatar_dinheiro, so_digitos
 from ..regras import vigencia_do_caso
 
@@ -446,6 +447,10 @@ def plano_inclusoes(proposta: list[tuple], sgcor: list[CoberturaSgcor], dic, aju
     por_nome: dict[str, str] = {}
     for cid, nome in tabela.items():
         por_nome.setdefault(_nome_igual(nome), cid)          # nomes repetidos: vale a 1ª linha da tela
+    for cid, nome in tabela.items():
+        # Q104: o SGCOR também tem a linha com um código na frente ("7\tGERPA - SUB. DE VALORES FORA…"); vale
+        # quando não há a linha sem código (que tem preferência)
+        por_nome.setdefault(_nome_igual(sem_codigo(nome)), cid)
     out: list[Inclusao] = []
     pend: list[str] = []
     for cob, chave in proposta:

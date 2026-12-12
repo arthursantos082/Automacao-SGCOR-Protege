@@ -223,6 +223,31 @@ def test_plano_inclusoes_usa_incendio_padrao_e_gerpa():
     assert inc == [] and len(pend) == 1 and "GERPA - SUB. DE VALORES NO INTERIOR" in pend[0]
 
 
+def test_gerpa_com_codigo_na_frente_e_valores_em_transito():
+    # Q104: a lista da Tokio no SGCOR tem "7\tGERPA - SUB. DE VALORES FORA DO ESTABELECIMENTO" (linha 778, código
+    # sem traço) além da linha sem código (464); o "Valores Em Trânsito" da proposta é essa GERPA
+    from decimal import Decimal as D
+    from sgcor_renov.config import INCLUIR_PADRAO
+    from sgcor_renov.coberturas import Cobertura, Dicionario
+    from sgcor_renov.robo.paginas import CoberturaSgcor, plano_inclusoes
+    dic = Dicionario.carregar()
+    com_codigo = "7\tGERPA - SUB. DE VALORES FORA DO ESTABELECIMENTO"
+    assert dic.tipo_de(com_codigo, "sgcor").chave == "valores_transito"      # no item: reconhecida
+    proposta = [(Cobertura("Valores Em Trânsito - Lotérica", D("20000")), "valores_transito")]
+    ajustar = ("incendio", "valores_interior", "valores_transito")
+    # só a linha com código na tabela "Novo": inclui nela (antes: "Não achei … na lista")
+    inc, pend = plano_inclusoes(proposta, [], dic, ajustar, INCLUIR_PADRAO, {"778": com_codigo})
+    assert pend == [] and [(i.cobertura_id, i.lmi) for i in inc] == [("778", D("20000"))]
+    # as duas: a sem código tem preferência, mesmo vindo depois na tela
+    inc, _ = plano_inclusoes(proposta, [], dic, ajustar, INCLUIR_PADRAO,
+                             {"778": com_codigo, "464": "GERPA - SUB. DE VALORES FORA DO ESTABELECIMENTO"})
+    assert [i.cobertura_id for i in inc] == ["464"]
+    # já no item com o código na frente: não inclui outra
+    inc, pend = plano_inclusoes(proposta, [CoberturaSgcor(com_codigo, D("10000"), "x")], dic, ajustar,
+                                INCLUIR_PADRAO, {"778": com_codigo})
+    assert inc == [] and pend == []
+
+
 # ---- Q73: CCA (Caixa Aqui) x lotérica — incluir coberturas só quando o ramo mudou de verdade
 
 def test_produto_da_proposta_cca_ou_loterica():
