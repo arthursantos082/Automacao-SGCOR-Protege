@@ -9,6 +9,8 @@ from pathlib import Path
 # Q87: início do texto das pendências de PDF salvo como imagem (o scanner gera; a tabela pinta o acordo de laranja)
 PEND_PROPOSTA_IMAGEM = "Proposta salva como imagem"
 PEND_ACORDO_IMAGEM = "Acordo salvo como imagem"
+# Q105: acordo que é print do WhatsApp Web salvo em PDF (texto da tela inteira, misturado com outras conversas)
+PEND_ACORDO_WHATSAPP = "Acordo em Imagem salvo como PDF"
 
 
 @dataclass

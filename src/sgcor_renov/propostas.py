@@ -21,10 +21,14 @@ def produto(texto: str) -> str:
 
 
 def classificar(texto: str) -> str:
-    """ACORDO | ACORDO_EMAIL | PROPOSTA_PORTO | PROPOSTA_TOKIO | DESCONHECIDO (pelo conteúdo, nunca pelo nome)."""
+    """ACORDO | ACORDO_EMAIL | ACORDO_WHATSAPP | PROPOSTA_PORTO | PROPOSTA_TOKIO | DESCONHECIDO (pelo conteúdo,
+    nunca pelo nome)."""
     t = texto.upper()
     if "HISTÓRICO DE ATENDIMENTO" in t or "HISTORICO DE ATENDIMENTO" in t:
         return "ACORDO"
+    if "WEB.WHATSAPP.COM" in t:
+        # Q105: o WhatsApp Web impresso pelo Chrome ("Salvar como PDF") traz o endereço no rodapé de cada página
+        return "ACORDO_WHATSAPP"
     if "COTAÇÃO DE SEGURO TOKIO MARINE" in t or "PROPOSTA DE SEGURO TOKIO MARINE" in t:   # Q81: Cotação ou Proposta
         return "PROPOSTA_TOKIO"
     if "PORTO SEGURO" in t and "NÚMERO DO ORÇAMENTO" in t:

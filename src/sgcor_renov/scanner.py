@@ -10,7 +10,7 @@ from . import propostas as prop_mod
 from . import regras
 from .caminhos import longo_path
 from .config import Config
-from .modelos import PEND_ACORDO_IMAGEM, PEND_PROPOSTA_IMAGEM, Caso, Escolha
+from .modelos import PEND_ACORDO_IMAGEM, PEND_ACORDO_WHATSAPP, PEND_PROPOSTA_IMAGEM, Caso, Escolha
 from .numeros import formatar_cnpj, separar_cnpj
 from .pdftexto import PdfImagem, paginas_uteis, texto
 
@@ -171,6 +171,15 @@ def analisar_pasta(pasta: Path, seg: str, cfg: Config, ajuste=None) -> Caso:
         else:
             c.pendencias.append(f"{PEND_ACORDO_IMAGEM} (print/imagem): {acordo_img.name} — o AutoCOR não lê imagem; "
                                 f"abra o acordo e informe as parcelas e a forma no Resolver")
+    elif len(acordos) == 1 and tipos[acordos[0]] == "ACORDO_WHATSAPP":
+        # Q105: print do WhatsApp Web salvo em PDF — a conversa vem cortada e misturada com outros clientes da barra
+        # lateral: o AutoCOR não lê parcelas nem CNPJ dele; o operador informa parcelas e forma no Resolver
+        c.acordo = acordos[0]
+        if ajuste and ajuste.parcelas and ajuste.forma:
+            c.escolha = Escolha(ajuste.parcelas, ajuste.forma, origem="consultor")
+            c.avisos.append(f"{PEND_ACORDO_WHATSAPP} ({acordos[0].name}): parcelas e forma informadas pelo consultor")
+        else:
+            c.pendencias.append(f"{PEND_ACORDO_WHATSAPP}: parcelas não encontradas")
     elif len(acordos) != 1:
         c.pendencias.append("Acordo não encontrado" if not acordos else f"{len(acordos)} acordos na pasta")
     c.propostas = props
@@ -201,7 +210,7 @@ def analisar_pasta(pasta: Path, seg: str, cfg: Config, ajuste=None) -> Caso:
         if not nome and c.proposta.razao_social:      # pasta só com o CNPJ: mostra o nome da proposta
             c.nome = c.proposta.razao_social
         _coberturas(c, escolhida, cfg.coberturas_ajustar)
-    if len(acordos) == 1:
+    if len(acordos) == 1 and tipos[acordos[0]] != "ACORDO_WHATSAPP":
         c.acordo = acordos[0]
         c.escolha, cnpjs = acordo_mod.ler_acordo(acordos[0], tipos[acordos[0]])
         if c.proposta and c.proposta.cnpj and cnpjs and c.proposta.cnpj not in cnpjs:

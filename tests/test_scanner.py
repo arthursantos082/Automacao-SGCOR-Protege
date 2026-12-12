@@ -299,3 +299,30 @@ def test_arquivo_que_nao_da_para_consultar_nao_derruba_a_leitura(tmp_path, monke
     monkeypatch.setattr(leitor, "analisar_pasta", lambda *a: 1 / 0)
     caso = leitor._analisar(tmp_path, "TOKIO", None, None)
     assert caso.status == "Pendente" and caso.pendencias[0].startswith("Erro ao ler a pasta: ZeroDivisionError")
+
+
+# ---- Q105: acordo que é print do WhatsApp Web salvo em PDF (caso real: Vanilda — VEREDAS, BOLA SETE, AM SERVIÇOS)
+
+WHATSAPP = ("11/12/2026, 12:36 (6) WhatsApp\nPesquisar ou começar uma nov…\nLETO BANCARIO R$ 486,15\n6 x\n"
+            "Mattoso Loterias Eli…\n12.391.692/8085-37\nhttps://web.whatsapp.com 1/1")
+
+
+def test_print_do_whatsapp_e_acordo_pendente_ate_o_operador_informar(tmp_path, monkeypatch):
+    from sgcor_renov.estado import Ajuste
+    from sgcor_renov.propostas import classificar
+    assert classificar(WHATSAPP) == "ACORDO_WHATSAPP"
+    lidos = []
+    arquivos = {"DE ACORDO X.pdf": WHATSAPP, "X.pdf": PORTO, "APOLICE X.pdf": APOLICE}   # com a apólice junto
+    c = _pasta(tmp_path, arquivos, monkeypatch)
+    assert c.acordo.name == "DE ACORDO X.pdf"                       # antes: "Acordo não encontrado"
+    assert "Acordo em Imagem salvo como PDF: parcelas não encontradas" in c.pendencias
+    assert not any("CNPJ" in p for p in c.pendencias)              # o CNPJ do print não é comparado
+    # o operador informa parcelas e forma no Resolver → a pendência sai, sem ler o print
+    monkeypatch.setattr(scanner.acordo_mod, "ler_acordo", lambda caminho, tipo: lidos.append(caminho))
+    c2 = scanner.analisar_pasta(c.pasta, "PORTO", CFG, ajuste=Ajuste(parcelas=6, forma="boleto"))
+    assert not any(p.startswith(scanner.PEND_ACORDO_WHATSAPP) for p in c2.pendencias)
+    assert (c2.escolha.parcelas, c2.escolha.forma, c2.escolha.origem) == (6, "boleto", "consultor")
+    assert lidos == []
+    from sgcor_renov.ui.tabela import LARANJA, ModeloCasos
+    c.pendencias = [p for p in c.pendencias if p.startswith(scanner.PEND_ACORDO_WHATSAPP)]
+    assert ModeloCasos().cor_status(c) == LARANJA                   # só falta ler o acordo → laranja
