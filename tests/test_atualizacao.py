@@ -15,3 +15,10 @@ def test_compara_versoes():
 def test_so_baixa_do_github():
     with pytest.raises(ValueError):
         baixar(Release("9.9.9", "https://exemplo.com/AutoCOR.zip", 0, ""), lambda *_: None, lambda: False)
+
+
+def test_confere_o_certificado_pelo_windows():
+    """Q109: antivirus/proxy que inspeciona HTTPS: o Windows confia no certificado da empresa, o OpenSSL nao."""
+    from sgcor_renov.atualizacao import _contexto_tls
+    ctx = _contexto_tls()
+    assert type(ctx).__module__.startswith("truststore")
