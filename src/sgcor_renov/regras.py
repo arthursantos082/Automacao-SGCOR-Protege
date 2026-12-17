@@ -106,12 +106,19 @@ def aplicar(caso: Caso, cfg: Config) -> Caso:
     if troca and caso.troca_confirmada:
         caso.avisos.append(f"{PEND_TROCA} confirmada: renova a apólice da {p.seguradora_anterior} na {p.seguradora}")
     elif troca:
-        caso.pendencias.append(pendencia_troca(p.seguradora, p.seguradora_anterior))
+        # Q108: o PDF sozinho não prova a troca (DE OLHO NA SORTE: a cotação Tokio diz "Seguradora:Porto Seguro" e a
+        # apólice atual é Tokio) → só avisa; o robô confere a seguradora da apólice no SGCOR antes de gravar e,
+        # se for mesmo da outra, para com a pendência e o botão "Confirmar Troca de Seguradora"
+        caso.avisos.append(f"A proposta diz que a apólice anterior é da {p.seguradora_anterior}: o robô confere "
+                           f"no SGCOR e só para (pedindo para confirmar a troca) se a apólice atual não for da "
+                           f"{p.seguradora}")
     for prob in p.problemas:
         if prob.startswith(SEM_APOLICE_ANTERIOR) and caso.sem_apolice_confirmado:   # Q68
             caso.avisos.append(f"Proposta: {prob}; o consultor confirmou seguir assim")
         elif prob.startswith(SEM_APOLICE_ANTERIOR) and caso.troca_confirmada:     # Q102: a troca já diz qual é
             caso.avisos.append(f"Proposta: {prob}; troca de seguradora confirmada (a apólice anterior vem do SGCOR)")
+        elif prob.startswith(SEM_APOLICE_ANTERIOR) and troca:     # Q108: o nº é da outra seguradora (123456…)
+            caso.avisos.append(f"Proposta: {prob}; o robô acha a apólice anterior no SGCOR pela vigência")
         else:
             caso.pendencias.append(f"Proposta: {prob}")
 

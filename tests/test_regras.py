@@ -241,8 +241,10 @@ def test_troca_de_seguradora_e_pendencia_ate_confirmar_e_libera_o_numero_da_apol
     p = ler_tokio(_TROCA)
     assert p.seguradora_anterior == "PORTO" and p.apolice_anterior is None
     c = _caso(p, parcelas=6, forma="boleto")
-    assert any(t.startswith(PEND_TROCA) and "PORTO" in t and "TOKIO" in t for t in c.pendencias)
-    assert any(t.startswith("Proposta: nº da apólice anterior") for t in c.pendencias)
+    # Q108: o PDF sozinho não prova a troca (DE OLHO NA SORTE continua na Tokio) → só aviso; quem para é o robô
+    assert c.pendencias == []
+    assert any("PORTO" in a and "confere no SGCOR" in a for a in c.avisos)
+    assert any(a.startswith("Proposta: nº da apólice anterior") and "pela vigência" in a for a in c.avisos)
 
     p2 = ler_tokio(_TROCA)
     c2 = aplicar(Caso(seguradora="TOKIO", pasta=Path("."), nome="X", proposta=p2,
