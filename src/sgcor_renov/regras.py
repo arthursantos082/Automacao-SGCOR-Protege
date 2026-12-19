@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from .config import Config
 from .modelos import Caso, OpcaoPagamento
-from .propostas import SEM_APOLICE_ANTERIOR, soma_parcelas_confere
+from .propostas import SEM_APOLICE_ANTERIOR, SEM_VIGENCIA, soma_parcelas_confere
 
 # Q102: renovação de apólice da outra seguradora (Porto↔Tokio) — o operador confirma no Resolver
 PEND_TROCA = "Troca de seguradora"
@@ -119,6 +119,11 @@ def aplicar(caso: Caso, cfg: Config) -> Caso:
             caso.avisos.append(f"Proposta: {prob}; troca de seguradora confirmada (a apólice anterior vem do SGCOR)")
         elif prob.startswith(SEM_APOLICE_ANTERIOR) and troca:     # Q108: o nº é da outra seguradora (123456…)
             caso.avisos.append(f"Proposta: {prob}; o robô acha a apólice anterior no SGCOR pela vigência")
+        elif prob.startswith(SEM_APOLICE_ANTERIOR) and p.seguro_novo:     # Q110: orçamento de seguro novo
+            caso.avisos.append(f"Proposta: {prob} (orçamento de seguro NOVO); o robô acha a apólice anterior no "
+                               "SGCOR pela vigência e confere a seguradora dela antes de gravar")
+        elif prob == SEM_VIGENCIA and caso.vigencia_alterada:     # Q110: o operador informou no Resolver
+            caso.avisos.append(f"Proposta: {prob}; vigência informada no Resolver")
         else:
             caso.pendencias.append(f"Proposta: {prob}")
 

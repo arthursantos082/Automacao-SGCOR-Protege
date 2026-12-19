@@ -42,6 +42,7 @@ class Proposta:
     comissao: int | None = None
     produto: str = "loterico"       # Q73: "loterico" | "caixa_aqui" (CCA) — o ramo em que a renovação deve ficar
     seguradora_anterior: str | None = None   # Q102: PORTO | TOKIO quando a proposta diz de onde vem a apólice
+    seguro_novo: bool = False       # Q110: Porto "TIPO DE SEGURO: NOVO" — sem nº da apólice anterior; o SGCOR diz qual é
     opcoes: list[OpcaoPagamento] = field(default_factory=list)
     problemas: list[str] = field(default_factory=list)
 

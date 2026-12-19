@@ -252,3 +252,29 @@ def test_troca_de_seguradora_e_pendencia_ate_confirmar_e_libera_o_numero_da_apol
     assert c2.pendencias == []                                  # a troca confirmada libera as duas
     assert any(a.startswith(PEND_TROCA) for a in c2.avisos)
     assert any("apólice anterior" in a and "troca de seguradora confirmada" in a for a in c2.avisos)
+
+
+# ---- Q110: orçamento Porto de seguro NOVO (apólice anterior de outra seguradora) e vigência pelo Resolver
+
+_NOVO = PORTO.replace("31/12/2026 RENOVACAO PORTO\nINFORMAÇÕES DA APÓLICE A SER RENOVADA\n"
+                      "SUCURSAL NÚMERO DA APÓLICE ORIGEM - RS NÚMERO DA PROPOSTA - RS\n11 4000001 19 18300001\n",
+                      "SÃO PAULO - CEP 01205-905 31/12/2026 NOVO\n")
+
+def test_orcamento_de_seguro_novo_e_renovado_pela_vigencia_do_sgcor():
+    p = ler_porto(_NOVO)
+    assert p.seguro_novo and p.vigencia_inicio == "31/12/2026" and p.apolice_anterior is None
+    c = _caso(p, parcelas=1, forma="boleto")
+    assert not any("vigência" in t or "apólice anterior" in t for t in c.pendencias)
+    assert any("seguro NOVO" in a and "pela vigência" in a for a in c.avisos)
+
+
+def test_vigencia_informada_no_resolver_tira_a_pendencia_de_vigencia_nao_encontrada():
+    from sgcor_renov.propostas import SEM_VIGENCIA
+    sem = _NOVO.replace("31/12/2026 NOVO", "NOVO")
+    assert SEM_VIGENCIA in ler_porto(sem).problemas
+    assert f"Proposta: {SEM_VIGENCIA}" in _caso(ler_porto(sem), parcelas=1, forma="boleto").pendencias
+    c = Caso(seguradora="PORTO", pasta=Path("."), nome="X", proposta=ler_porto(sem),
+             escolha=Escolha(parcelas=1, forma="boleto"), vigencia_alterada=("31/12/2026", "31/12/2027"))
+    aplicar(c, CFG)
+    assert not any(SEM_VIGENCIA in t for t in c.pendencias)
+    assert any(SEM_VIGENCIA in a and "Resolver" in a for a in c.avisos)

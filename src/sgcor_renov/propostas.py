@@ -10,6 +10,7 @@ from .numeros import CNPJ, DINHEIRO, dinheiro, mais_um_ano, so_digitos
 CNPJ_TOKIO = "33164021000100"
 # Q68: problema que o consultor pode confirmar no app (o robô acha a apólice no SGCOR pelo CNPJ e pela vigência)
 SEM_APOLICE_ANTERIOR = "nº da apólice anterior"
+SEM_VIGENCIA = "início de vigência não encontrado"   # Q110: o operador pode informar a vigência no Resolver
 CNPJ_PORTO = "61198164000160"
 
 
@@ -172,11 +173,14 @@ def ler_porto(texto: str) -> Proposta:
     else:
         p.problemas.append("CNPJ do proponente não encontrado")
 
-    if m := re.search(r"(\d{2}/\d{2}/\d{4})\s+RENOVA[CÇ][AÃ]O", texto):
+    # Q110: orçamento de seguro NOVO na Porto ("31/12/2026 NOVO"; caso real: DG LOTERIAS, apólice anterior de outra
+    # seguradora, que vence no dia em que o novo começa) — para o SGCOR é renovação, achada pela vigência
+    if m := re.search(r"(\d{2}/\d{2}/\d{4})\s+(RENOVA[CÇ][AÃ]O|NOVO\b)", texto):
         p.vigencia_inicio = m.group(1)
         p.vigencia_fim = mais_um_ano(m.group(1))
+        p.seguro_novo = m.group(2) == "NOVO"
     else:
-        p.problemas.append("início de vigência não encontrado")
+        p.problemas.append(SEM_VIGENCIA)
 
     if m := re.search(r" - CO(\d{1,2}) - ", texto):   # "CO5" = 5%, "CO20" = 20%
         p.comissao = int(m.group(1))
